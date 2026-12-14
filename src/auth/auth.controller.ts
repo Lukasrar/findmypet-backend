@@ -1,13 +1,33 @@
-import { Controller, Get, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from './auth.guard.js';
 import { CurrentUser } from '../decorators/current-user.decorator.js';
 import type { AuthenticatedUser } from './jwt.strategy.js';
+import { RegisterDto } from './dtos/register.dto.js';
+import { UsersService } from '../users/users.service.js';
+import { AuthService } from './auth.service.js';
 
 @Controller('auth')
 export class AuthController {
+  constructor(
+    private readonly userService: UsersService,
+    private readonly authService: AuthService,
+  ) {}
+
   @UseGuards(JwtAuthGuard)
   @Get('/whoami')
   whoAmI(@CurrentUser() user: AuthenticatedUser) {
     return user;
+  }
+
+  @Post('/signup')
+  async signup(@Body() body: RegisterDto) {
+    const response = await this.authService.signup(body);
+    return response;
+  }
+
+  @Post('/signin')
+  async signin(@Body() body: { email: string; password: string }) {
+    const response = await this.authService.signin(body.email, body.password);
+    return response;
   }
 }
