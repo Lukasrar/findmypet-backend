@@ -11,7 +11,7 @@ export class User {
   @Prop({ required: true, unique: true, maxlength: 50 })
   email!: string;
 
-  @Prop({ required: true, maxlength: 50 })
+  @Prop({ required: true })
   password!: string;
 
   @Prop({
@@ -28,7 +28,7 @@ export class User {
   @Prop({ required: true, maxlength: 50 })
   zipCode!: string;
 
-  @Prop({ required: true, maxLength: 4 })
+  @Prop({ required: true, maxlength: 4 })
   language: string;
 }
 
