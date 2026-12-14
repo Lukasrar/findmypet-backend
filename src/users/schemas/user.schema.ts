@@ -5,7 +5,7 @@ export class User {
   @Prop({ required: true, maxlength: 100 })
   name!: string;
 
-  @Prop({ required: true, trim: true, maxlength: 50 })
+  @Prop({ required: true, unique: true, trim: true, maxlength: 50 })
   username!: string;
 
   @Prop({ required: true, unique: true, maxlength: 50 })
