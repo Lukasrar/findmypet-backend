@@ -18,10 +18,7 @@ import { FIFTEEN_MINUTES } from '../util/index.js';
 
 @Controller('auth')
 export class AuthController {
-  constructor(
-    private readonly userService: UsersService,
-    private readonly authService: AuthService,
-  ) {}
+  constructor(private readonly authService: AuthService) {}
 
   @UseGuards(JwtAuthGuard)
   @Get('/whoami')
