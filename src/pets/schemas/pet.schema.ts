@@ -1,7 +1,8 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { Schema as MongooseSchema, Types } from 'mongoose';
+import { HydratedDocument, Schema as MongooseSchema, Types } from 'mongoose';
 import { User } from '../../users/schemas/user.schema.js';
 
+export type PetDocument = HydratedDocument<Pet>;
 @Schema({ timestamps: true })
 export class Pet {
   @Prop({ required: true, maxlength: 50 })
@@ -37,6 +38,9 @@ export class Pet {
     required: true,
   })
   owner!: Types.ObjectId;
+
+  @Prop()
+  archivedAt?: Date;
 }
 
 export const PetMongooseSchema = SchemaFactory.createForClass(Pet);
