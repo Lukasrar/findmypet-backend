@@ -6,6 +6,9 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { PetsModule } from './pets/pets.module.js';
 import { UsersModule } from './users/users.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { FIFTEEN_MINUTES } from './util/index.js';
+
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
@@ -16,6 +19,13 @@ import { AuthModule } from './auth/auth.module.js';
         uri: config.getOrThrow<string>('MONGODB_URI'),
       }),
     }),
+    ThrottlerModule.forRoot([
+      {
+        name: 'forgot-password',
+        ttl: FIFTEEN_MINUTES,
+        limit: 5,
+      },
+    ]),
     PetsModule,
     UsersModule,
     AuthModule,

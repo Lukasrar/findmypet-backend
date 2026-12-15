@@ -7,6 +7,7 @@ import { UsersService } from '../users/users.service.js';
 import { JwtService } from '@nestjs/jwt';
 import { RegisterDto } from './dtos/register.dto.js';
 import { compare } from 'bcrypt';
+import { ForgotPasswordDto } from './dtos/forgot-password.dto.js';
 
 const DUPLICATE_KEY_ERROR_CODE = 11000;
 
@@ -65,5 +66,22 @@ export class AuthService {
     } catch (error) {
       throw error instanceof Error ? error : new Error(String(error));
     }
+  }
+
+  async forgotPassword(data: ForgotPasswordDto) {
+    const user = await this.userService.findByRecoveryData(
+      data.email,
+      data.zipCode,
+      data.username,
+    );
+
+    if (!user) {
+      throw new UnauthorizedException('Information does not match');
+    }
+
+    await this.userService.updateUserPassword(
+      user._id.toString(),
+      data.password,
+    );
   }
 }

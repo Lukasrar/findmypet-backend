@@ -40,4 +40,17 @@ export class UsersService {
   async findUserByEmail(email: string) {
     return this.userModel.findOne({ email });
   }
+
+  async findByRecoveryData(email: string, zipCode: string, username: string) {
+    return this.userModel.findOne({ email, zipCode, username });
+  }
+
+  async updateUserPassword(userId: string, password: string) {
+    const hashedPassword = await hash(password, 10);
+
+    return this.userModel.updateOne(
+      { _id: userId },
+      { $set: { password: hashedPassword } },
+    );
+  }
 }
