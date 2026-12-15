@@ -1,132 +1,410 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# FindMyPet API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Backend API built with NestJS for user registration and lost or found pet management.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Technologies
 
-## Description
+- NestJS 12
+- MongoDB with Mongoose
+- Passport JWT
+- class-validator and class-transformer
+- bcrypt
+- Vitest
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Requirements
 
-## Project setup
+- Node.js
+- npm
+- MongoDB
+
+## Configuration
+
+Create a `.env` file from the example:
 
 ```bash
-$ npm install
+cp .env.example .env
 ```
 
-## Compile and run the project
+Configure the variables:
+
+```env
+MONGODB_URI=mongodb://localhost:27017/findmypet
+JWT_SECRET=a-strong-secret-key
+PORT=3000
+```
+
+`PORT` is optional and defaults to `3000`.
+
+Install dependencies and run the application:
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+npm install
+npm run start:dev
 ```
 
-## Run tests
+The API will be available at `http://localhost:3000`.
+
+## Conventions
+
+- Request bodies must use `application/json`.
+- Fields that are not recognized by a DTO are rejected.
+- Invalid fields, formats, or sizes return `400 Bad Request`.
+- Protected routes require a JWT in the header:
+
+```http
+Authorization: Bearer <accessToken>
+```
+
+- JWT tokens expire after 7 days.
+- Resources owned by another user cannot be queried, updated, or archived.
+- Pagination is not implemented.
+
+## Endpoints
+
+### Application
+
+#### `GET /`
+
+Checks whether the API is running.
+
+**Response `200 OK`**
+
+```text
+Hello World!
+```
+
+---
+
+### Authentication
+
+Base path: `/auth`
+
+#### `POST /auth/signup`
+
+Registers a user.
+
+**Request body**
+
+| Field | Type | Required | Validation |
+|---|---|---:|---|
+| `name` | string | Yes | 2 to 100 characters |
+| `username` | string | Yes | 3 to 50 characters; accepts letters, numbers, `.`, `_`, and `-` |
+| `email` | string | Yes | Valid email, maximum 50 characters |
+| `password` | string | Yes | 8 to 72 characters |
+| `phoneNumber` | string | Yes | International format, for example `+5511999999999` |
+| `city` | string | Yes | Maximum 50 characters |
+| `zipCode` | string | Yes | Format `12345-678` or `12345678` |
+| `language` | string | No | `pt` or `en`; defaults to `en` |
+
+```json
+{
+  "name": "Maria Silva",
+  "username": "maria.silva",
+  "email": "maria@example.com",
+  "password": "secure-password",
+  "phoneNumber": "+5511999999999",
+  "city": "Sao Paulo",
+  "zipCode": "01234-567",
+  "language": "pt"
+}
+```
+
+**Response `201 Created`**
+
+Returns the registered user without the `password` field.
+
+```json
+{
+  "_id": "64f1234567890abcdef12345",
+  "name": "Maria Silva",
+  "username": "maria.silva",
+  "email": "maria@example.com",
+  "phoneNumber": "+5511999999999",
+  "city": "Sao Paulo",
+  "zipCode": "01234-567",
+  "language": "pt",
+  "createdAt": "2026-12-15T21:56:31.000Z",
+  "updatedAt": "2026-12-15T21:56:31.000Z"
+}
+```
+
+**Errors**
+
+- `400 Bad Request`: invalid data.
+- `409 Conflict`: email or username already exists.
+
+#### `POST /auth/signin`
+
+Authenticates a user and generates a JWT.
+
+**Request body**
+
+```json
+{
+  "email": "maria@example.com",
+  "password": "secure-password"
+}
+```
+
+| Field | Type | Required |
+|---|---|---:|
+| `email` | string | Yes |
+| `password` | string | Yes |
+
+**Response `201 Created`**
+
+```json
+{
+  "accessToken": "<jwt>",
+  "data": {
+    "_id": "64f1234567890abcdef12345",
+    "name": "Maria Silva",
+    "username": "maria.silva",
+    "email": "maria@example.com",
+    "phoneNumber": "+5511999999999",
+    "city": "Sao Paulo",
+    "zipCode": "01234-567",
+    "language": "pt",
+    "createdAt": "2026-12-15T21:56:31.000Z",
+    "updatedAt": "2026-12-15T21:56:31.000Z"
+  }
+}
+```
+
+**Errors**
+
+- `400 Bad Request`: invalid body.
+- `401 Unauthorized`: incorrect email or password.
+
+#### `GET /auth/whoami`
+
+Returns the user data stored in the JWT.
+
+**Authentication**
+
+```http
+Authorization: Bearer <accessToken>
+```
+
+**Response `200 OK`**
+
+```json
+{
+  "userId": "64f1234567890abcdef12345",
+  "username": "maria.silva"
+}
+```
+
+**Errors**
+
+- `401 Unauthorized`: missing, invalid, or expired token.
+
+#### `POST /auth/forgot-password`
+
+Resets a password when the recovery data matches a user.
+
+This route accepts a maximum of 5 requests per 15 minutes.
+
+**Request body**
+
+| Field | Type | Required | Validation |
+|---|---|---:|---|
+| `username` | string | Yes | Username |
+| `email` | string | Yes | Valid email |
+| `zipCode` | string | Yes | ZIP code with or without a hyphen |
+| `password` | string | Yes | 8 to 72 characters |
+
+```json
+{
+  "username": "maria.silva",
+  "email": "maria@example.com",
+  "zipCode": "01234-567",
+  "password": "new-secure-password"
+}
+```
+
+**Response `204 No Content`**
+
+No response body.
+
+**Errors**
+
+- `400 Bad Request`: invalid data.
+- `401 Unauthorized`: recovery data does not match a user.
+- `429 Too Many Requests`: request limit exceeded.
+
+---
+
+### Pets
+
+Base path: `/pets`
+
+All routes in this section require JWT authentication.
+
+#### Pet model
+
+| Field | Type | Required | Validation |
+|---|---|---:|---|
+| `name` | string | Yes on create | 3 to 50 characters |
+| `species` | string | Yes on create | `dog` or `cat` |
+| `breed` | string | No | Text |
+| `sex` | string | Yes on create | `M` or `F` |
+| `yearsOld` | number | No | 0 to 25 |
+| `size` | string | No | `S`, `M`, `L`, or `XL` |
+| `color` | string | Yes on create | 3 to 50 characters |
+| `description` | string | No | Maximum 500 characters |
+| `reward` | number | No | 0 to 10000 |
+
+The `owner` field contains the owner user's identifier.
+The `archivedAt` field indicates when the pet was archived.
+
+#### `POST /pets`
+
+Creates a pet owned by the authenticated user.
+
+**Request body**
+
+```json
+{
+  "name": "Thor",
+  "species": "dog",
+  "breed": "Mixed breed",
+  "sex": "M",
+  "yearsOld": 3,
+  "size": "M",
+  "color": "Caramel",
+  "description": "Wearing a blue collar.",
+  "reward": 500
+}
+```
+
+**Response `201 Created`**
+
+Returns the created pet, including `_id`, `owner`, `createdAt`, and `updatedAt`.
+
+**Errors**
+
+- `400 Bad Request`: invalid data.
+- `401 Unauthorized`: missing, invalid, or expired token.
+
+#### `GET /pets`
+
+Lists pets owned by the authenticated user.
+
+By default, it returns only non-archived pets.
+
+**Query parameters**
+
+| Parameter | Values | Behavior |
+|---|---|---|
+| `archived` | `true` | Returns only archived pets |
+| `archived` | any other value or omitted | Returns only non-archived pets |
+
+Examples:
+
+```http
+GET /pets
+GET /pets?archived=true
+```
+
+**Response `200 OK`**
+
+Items are sorted by `createdAt` in descending order.
+
+```json
+[
+  {
+    "_id": "64f9876543210fedcba98765",
+    "name": "Thor",
+    "species": "dog",
+    "breed": "Mixed breed",
+    "sex": "M",
+    "yearsOld": 3,
+    "size": "M",
+    "color": "Caramel",
+    "description": "Wearing a blue collar.",
+    "reward": 500,
+    "owner": "64f1234567890abcdef12345",
+    "createdAt": "2026-12-15T21:56:31.000Z",
+    "updatedAt": "2026-12-15T21:56:31.000Z"
+  }
+]
+```
+
+**Errors**
+
+- `401 Unauthorized`: missing, invalid, or expired token.
+
+#### `GET /pets/:id`
+
+Gets a pet by ID, restricted to pets owned by the authenticated user.
+
+**Response `200 OK`**
+
+Returns the pet document.
+
+**Errors**
+
+- `401 Unauthorized`: missing, invalid, or expired token.
+- `404 Not Found`: invalid ID or pet not found or owned by another user.
+
+#### `PATCH /pets/:id`
+
+Partially updates a pet owned by the authenticated user.
+
+All create fields are optional on this route and remain subject to the same validation rules.
+
+**Request body**
+
+```json
+{
+  "description": "Last seen near the park.",
+  "reward": 750
+}
+```
+
+**Response `200 OK`**
+
+Returns the updated pet.
+
+**Errors**
+
+- `400 Bad Request`: invalid data.
+- `401 Unauthorized`: missing, invalid, or expired token.
+- `404 Not Found`: invalid ID or pet not found or owned by another user.
+
+#### `DELETE /pets/:id`
+
+Archives a pet instead of removing it from the database.
+
+The operation sets `archivedAt` to the current date.
+
+**Response `204 No Content`**
+
+No response body.
+
+**Errors**
+
+- `401 Unauthorized`: missing, invalid, or expired token.
+- `404 Not Found`: invalid ID or pet not found or owned by another user.
+
+---
+
+## Users
+
+A `UsersController` with the `/users` prefix exists, but it currently has no implemented HTTP routes.
+
+## Running Tests
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+npm test
+npm run test:e2e
+npm run test:cov
 ```
 
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+## Build and Production
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+npm run build
+npm run start:prod
 ```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Observability
-
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
-
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-To add it to this project, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
-
-```bash
-$ npx @nestjs/observe link
-```
-
-It installs `@nestjs/observe`, wires it into `AppModule` and `main.ts`, and writes the app key and secret into `.env`, which every `nest start` script (`start`, `start:dev`, `start:debug`) then loads. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
-
-Or do it by hand:
-
-```bash
-$ npm install @nestjs/observe
-```
-
-Then follow the [setup guide](https://docs.nestjs.com/observability/sdk) - it takes a single import and an app key.
-
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
