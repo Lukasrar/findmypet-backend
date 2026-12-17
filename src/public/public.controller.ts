@@ -6,7 +6,12 @@ export class PublicController {
   constructor(private readonly petsService: PetsService) {}
 
   @Get('pets/:code')
-  getPublicPet(@Param('code') code: string) {
+  async getPublicPet(@Param('code') code: string) {
     return this.petsService.getPublicPet(code);
+  }
+
+  @Get('/lost-pets')
+  async getPublicLostPets() {
+    return this.petsService.getLostPets();
   }
 }
