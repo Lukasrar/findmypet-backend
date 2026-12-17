@@ -388,6 +388,171 @@ No response body.
 - `401 Unauthorized`: missing, invalid, or expired token.
 - `404 Not Found`: invalid ID or pet not found or owned by another user.
 
+#### `POST /pets/:id/photo`
+
+Uploads or replaces the photo for a pet owned by the authenticated user.
+
+**Request**
+
+- Content type: `multipart/form-data`
+- Form field: `photo`
+- Maximum file size: 5 MB
+- Allowed formats: JPEG and PNG
+
+The uploaded photo is resized to fit within 1024 x 1024 pixels.
+
+**Response `201 Created`**
+
+Returns the updated pet document, including the new `photoId`.
+
+**Errors**
+
+- `400 Bad Request`: missing file or invalid JPEG/PNG format.
+- `401 Unauthorized`: missing, invalid, or expired token.
+- `404 Not Found`: pet not found or owned by another user.
+
+#### `POST /pets/:id/qr/revoke`
+
+Generates a new public token for a pet owned by the authenticated user.
+The previous public token stops working after this operation.
+
+**Response `200 OK`**
+
+```json
+{
+  "publicToken": "<new-public-token>"
+}
+```
+
+**Errors**
+
+- `401 Unauthorized`: missing, invalid, or expired token.
+- `404 Not Found`: pet not found or owned by another user.
+
+#### `POST /pets/:id/mark-lost`
+
+Marks a pet owned by the authenticated user as lost.
+If the pet is not already marked as lost, `lostSince` is set to the current date.
+
+**Request body**
+
+| Field | Type | Required | Validation |
+|---|---|---:|---|
+| `lastSeenLocation` | string | No | Maximum 200 characters |
+| `lastSeenAt` | string | No | Valid ISO date string |
+
+```json
+{
+  "lastSeenLocation": "Near Central Park",
+  "lastSeenAt": "2026-12-15T18:30:00.000Z"
+}
+```
+
+**Response `200 OK`**
+
+Returns the updated pet document.
+
+**Errors**
+
+- `400 Bad Request`: invalid body.
+- `401 Unauthorized`: missing, invalid, or expired token.
+- `404 Not Found`: pet not found or owned by another user.
+
+#### `POST /pets/:id/unmark-lost`
+
+Clears the lost status and last-seen information for a pet owned by the authenticated user.
+
+**Response `200 OK`**
+
+Returns the updated pet document.
+
+**Errors**
+
+- `401 Unauthorized`: missing, invalid, or expired token.
+- `404 Not Found`: pet not found or owned by another user.
+
+---
+
+### Public Pet Information
+
+These routes do not require JWT authentication.
+
+#### `GET /public/pets/:code`
+
+Gets the public profile associated with a pet's public token.
+Only non-archived pets are returned.
+
+**Response `200 OK`**
+
+```json
+{
+  "name": "Thor",
+  "species": "dog",
+  "breed": "Mixed breed",
+  "sex": "M",
+  "color": "Caramel",
+  "description": "Wearing a blue collar.",
+  "reward": 500,
+  "photoId": "64f9876543210fedcba98765",
+  "lostSince": "2026-12-15T21:56:31.000Z",
+  "lastSeenLocation": "Near Central Park",
+  "lastSeenAt": "2026-12-15T18:30:00.000Z",
+  "owner": {
+    "name": "Maria Silva",
+    "city": "Sao Paulo",
+    "phoneNumber": "+5511999999999"
+  }
+}
+```
+
+**Errors**
+
+- `404 Not Found`: invalid token or archived pet.
+
+#### `GET /public/lost-pets`
+
+Lists non-archived pets that are marked as lost.
+The list is sorted by `lostSince` in descending order.
+
+**Response `200 OK`**
+
+```json
+[
+  {
+    "name": "Thor",
+    "species": "dog",
+    "photoId": "64f9876543210fedcba98765",
+    "city": "Sao Paulo",
+    "lostSince": "2026-12-15T21:56:31.000Z",
+    "lastSeenLocation": "Near Central Park",
+    "lastSeenAt": "2026-12-15T18:30:00.000Z",
+    "reward": 500,
+    "owner": {
+      "name": "Maria Silva",
+      "phoneNumber": "+5511999999999"
+    }
+  }
+]
+```
+
+---
+
+### Photos
+
+#### `GET /photos/:photoId`
+
+Returns the stored photo identified by `photoId`.
+
+This route is public and does not require JWT authentication.
+
+**Response `200 OK`**
+
+The response body contains the binary image data. The `Content-Type` header is `image/jpeg` or `image/png`, depending on the stored file.
+
+**Errors**
+
+- `404 Not Found`: invalid or unknown photo ID.
+
 ---
 
 ## Users
