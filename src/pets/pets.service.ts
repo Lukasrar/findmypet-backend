@@ -12,6 +12,7 @@ import sharp from 'sharp';
 import { GridFSBucket } from 'mongodb';
 import type { Connection } from 'mongoose';
 import { randomBytes } from 'crypto';
+import { MarkLostDto } from '../auth/dtos/mark-lost.dto.js';
 
 interface GetPets {
   userId: string;
@@ -193,7 +194,10 @@ export class PetsService {
       description: petDoc.description,
       reward: petDoc.reward,
       photoId: petDoc.photoId,
-      tutor: {
+      lostSince: petDoc.lostSince,
+      lastSeenLocation: petDoc.lastSeenLocation,
+      lastSeenAt: petDoc.lastSeenAt,
+      owner: {
         name: owner.name,
         city: owner.city,
         phoneNumber: owner.phoneNumber,
@@ -215,5 +219,76 @@ export class PetsService {
     await petDoc.save();
 
     return { publicToken: petDoc.publicToken };
+  }
+
+  async markLost(petId: string, ownerId: string, dto: MarkLostDto) {
+    const petDoc = await this.petModel.findOne({ _id: petId, owner: ownerId });
+
+    if (!petDoc) {
+      throw new NotFoundException('Pet not found');
+    }
+
+    if (!petDoc.lostSince) {
+      petDoc.lostSince = new Date();
+    }
+
+    petDoc.lastSeenLocation = dto.lastSeenLocation ?? petDoc.lastSeenLocation;
+    petDoc.lastSeenAt = dto.lastSeenAt
+      ? new Date(dto.lastSeenAt)
+      : petDoc.lastSeenAt;
+
+    petDoc.save();
+
+    return petDoc;
+  }
+
+  async unmarkLost(petId: string, ownerId: string) {
+    const petDoc = await this.petModel.findOne({ _id: petId, owner: ownerId });
+
+    if (!petDoc) {
+      throw new NotFoundException('Pet not found');
+    }
+
+    petDoc.lostSince = null;
+    petDoc.lastSeenLocation = null;
+    petDoc.lastSeenAt = null;
+
+    petDoc.save();
+
+    return petDoc;
+  }
+
+  async getLostPets() {
+    const pets = await this.petModel
+      .find({
+        lostSince: { $ne: null },
+        archivedAt: null,
+      })
+      .sort({ lostSince: -1 })
+      .populate('owner', 'name city phoneNumber')
+      .exec();
+
+    return pets.map((pet) => {
+      const owner = pet.owner as unknown as {
+        name: string;
+        city: string;
+        phoneNumber: string;
+      };
+
+      return {
+        name: pet.name,
+        species: pet.species,
+        photoId: pet.photoId,
+        city: owner.city,
+        lostSince: pet.lostSince,
+        lastSeenLocation: pet.lastSeenLocation,
+        lastSeenAt: pet.lastSeenAt,
+        reward: pet.reward,
+        owner: {
+          name: owner.name,
+          phoneNumber: owner.phoneNumber,
+        },
+      };
+    });
   }
 }

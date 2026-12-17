@@ -53,6 +53,15 @@ export class Pet {
     default: () => randomBytes(16).toString('base64url'),
   })
   publicToken?: string;
+
+  @Prop({ type: Date, default: null })
+  lostSince?: Date | null;
+
+  @Prop({ type: String, default: null })
+  lastSeenLocation?: string | null;
+
+  @Prop({ type: Date, default: null })
+  lastSeenAt?: Date | null;
 }
 
 export const PetMongooseSchema = SchemaFactory.createForClass(Pet);

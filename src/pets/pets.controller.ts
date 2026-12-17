@@ -21,6 +21,7 @@ import * as jwtStrategy from '../auth/jwt.strategy.js';
 import { UpdatePetDto } from './dtos/update-pet.dto.js';
 import { FileInterceptor } from '@nestjs/platform-express';
 import 'multer';
+import { MarkLostDto } from '../auth/dtos/mark-lost.dto.js';
 
 @Controller('pets')
 @UseGuards(JwtAuthGuard)
@@ -107,5 +108,22 @@ export class PetsController {
     @CurrentUser() user: jwtStrategy.AuthenticatedUser,
   ) {
     return this.petsService.revokeQr(id, user.userId);
+  }
+
+  @Post('/:id/mark-lost')
+  async markLost(
+    @Param('id') petId: string,
+    @CurrentUser() user: jwtStrategy.AuthenticatedUser,
+    @Body() body: MarkLostDto,
+  ) {
+    return this.petsService.markLost(petId, user.userId, body);
+  }
+
+  @Post('/:id/unmark-lost')
+  async unmarkLost(
+    @Param('id') petId: string,
+    @CurrentUser() user: jwtStrategy.AuthenticatedUser,
+  ) {
+    return this.petsService.unmarkLost(petId, user.userId);
   }
 }
