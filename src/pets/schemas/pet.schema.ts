@@ -41,6 +41,9 @@ export class Pet {
 
   @Prop()
   archivedAt?: Date;
+
+  @Prop({ type: Types.ObjectId, required: false })
+  photoId?: Types.ObjectId;
 }
 
 export const PetMongooseSchema = SchemaFactory.createForClass(Pet);
