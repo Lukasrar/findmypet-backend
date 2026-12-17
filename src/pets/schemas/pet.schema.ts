@@ -1,6 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Schema as MongooseSchema, Types } from 'mongoose';
 import { User } from '../../users/schemas/user.schema.js';
+import { randomBytes } from 'crypto';
 
 export type PetDocument = HydratedDocument<Pet>;
 @Schema({ timestamps: true })
@@ -44,6 +45,14 @@ export class Pet {
 
   @Prop({ type: Types.ObjectId, required: false })
   photoId?: Types.ObjectId;
+
+  @Prop({
+    type: String,
+    unique: true,
+    sparse: true,
+    default: () => randomBytes(16).toString('base64url'),
+  })
+  publicToken?: string;
 }
 
 export const PetMongooseSchema = SchemaFactory.createForClass(Pet);
