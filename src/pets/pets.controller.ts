@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -8,7 +9,9 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/auth.guard.js';
 import { PetsService } from './pets.service.js';
@@ -16,6 +19,8 @@ import { CreatePetDto } from './dtos/create-pet.dto.js';
 import { CurrentUser } from '../decorators/current-user.decorator.js';
 import * as jwtStrategy from '../auth/jwt.strategy.js';
 import { UpdatePetDto } from './dtos/update-pet.dto.js';
+import { FileInterceptor } from '@nestjs/platform-express';
+import 'multer';
 
 @Controller('pets')
 @UseGuards(JwtAuthGuard)
@@ -70,5 +75,29 @@ export class PetsController {
     @Body() body: UpdatePetDto,
   ) {
     return this.petsService.update(user.userId, id, body);
+  }
+
+  @Post('/:id/photo')
+  @UseInterceptors(
+    FileInterceptor('photo', {
+      limits: { fileSize: 5 * 1024 * 1024 },
+      fileFilter: (_req, file, callback) => {
+        const allowed = ['image/jpeg', 'image/png'];
+        if (!allowed.includes(file.mimetype)) {
+          return callback(
+            new BadRequestException('Invalid format. Use JPEG or PNG'),
+            false,
+          );
+        }
+        callback(null, true);
+      },
+    }),
+  )
+  async uploadPhoto(
+    @Param('id') petId: string,
+    @UploadedFile() file: Express.Multer.File,
+    @CurrentUser() user: jwtStrategy.AuthenticatedUser,
+  ) {
+    return this.petsService.uploadPhoto(petId, user.userId, file);
   }
 }

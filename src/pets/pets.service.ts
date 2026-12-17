@@ -1,13 +1,16 @@
 import {
+  BadRequestException,
   Injectable,
   NotFoundException,
-  UnauthorizedException,
 } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Pet, PetDocument } from './schemas/pet.schema.js';
 import { Model, Types } from 'mongoose';
 import { CreatePetDto } from './dtos/create-pet.dto.js';
 import { UpdatePetDto } from './dtos/update-pet.dto.js';
+import sharp from 'sharp';
+import { GridFSBucket } from 'mongodb';
+import type { Connection } from 'mongoose';
 
 interface GetPets {
   userId: string;
@@ -20,6 +23,7 @@ interface GetPets {
 export class PetsService {
   constructor(
     @InjectModel(Pet.name) private readonly petModel: Model<PetDocument>,
+    @InjectConnection() private connection: Connection,
   ) {}
 
   async create(petBody: CreatePetDto, userId: string) {
@@ -79,5 +83,84 @@ export class PetsService {
 
     petDoc.archivedAt = new Date();
     await petDoc.save();
+  }
+
+  private getPhotoBucket() {
+    return new GridFSBucket(this.connection.db!, { bucketName: 'petPhotos' });
+  }
+
+  async uploadPhoto(petId: string, ownerId: string, file: Express.Multer.File) {
+    if (!file) {
+      throw new BadRequestException('Upload a file!');
+    }
+
+    const petDoc = await this.petModel.findOne({ _id: petId, owner: ownerId });
+
+    if (!petDoc) {
+      throw new NotFoundException('Pet not found');
+    }
+
+    let resizedPhoto: Buffer;
+
+    try {
+      resizedPhoto = await sharp(file.buffer)
+        .rotate()
+        .resize({
+          width: 1024,
+          height: 1024,
+          fit: 'inside',
+          withoutEnlargement: true,
+        })
+        .toBuffer();
+    } catch (error) {
+      throw new BadRequestException('Invalid format. Use JPEG or PNG');
+    }
+
+    const bucket = this.getPhotoBucket();
+
+    const uploadStream = bucket.openUploadStream(file.originalname, {
+      metadata: {
+        petId: petDoc.id,
+        ownerId,
+        contentType: file.mimetype,
+      },
+    });
+
+    await new Promise<void>((resolve, reject) => {
+      uploadStream.on('error', reject);
+      uploadStream.on('finish', resolve);
+      uploadStream.end(resizedPhoto);
+    });
+
+    const oldPhotoId = petDoc.photoId;
+
+    petDoc.photoId = uploadStream.id;
+    await petDoc.save();
+
+    if (oldPhotoId) {
+      await bucket.delete(oldPhotoId);
+    }
+
+    return petDoc;
+  }
+
+  async getPhoto(photoId: string) {
+    if (!Types.ObjectId.isValid(photoId)) {
+      throw new NotFoundException();
+    }
+
+    const id = new Types.ObjectId(photoId);
+    const bucket = this.getPhotoBucket();
+
+    const file = await bucket.find({ _id: id }).next();
+
+    if (!file) {
+      throw new NotFoundException();
+    }
+
+    return {
+      stream: bucket.openDownloadStream(id),
+      contentType: file.metadata?.contentType ?? 'image/jpeg',
+    };
   }
 }
