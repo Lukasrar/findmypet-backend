@@ -100,4 +100,12 @@ export class PetsController {
   ) {
     return this.petsService.uploadPhoto(petId, user.userId, file);
   }
+
+  @Post('/:id/qr/revoke')
+  async revokeQr(
+    @Param('id') id: string,
+    @CurrentUser() user: jwtStrategy.AuthenticatedUser,
+  ) {
+    return this.petsService.revokeQr(id, user.userId);
+  }
 }

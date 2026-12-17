@@ -11,6 +11,7 @@ import { UpdatePetDto } from './dtos/update-pet.dto.js';
 import sharp from 'sharp';
 import { GridFSBucket } from 'mongodb';
 import type { Connection } from 'mongoose';
+import { randomBytes } from 'crypto';
 
 interface GetPets {
   userId: string;
@@ -162,5 +163,57 @@ export class PetsService {
       stream: bucket.openDownloadStream(id),
       contentType: file.metadata?.contentType ?? 'image/jpeg',
     };
+  }
+
+  async getPublicPet(code: string) {
+    const petDoc = await this.petModel
+      .findOne({
+        publicToken: code,
+        archivedAt: null,
+      })
+      .populate('owner', 'name city phoneNumber')
+      .exec();
+
+    if (!petDoc) {
+      throw new NotFoundException();
+    }
+
+    const owner = petDoc.owner as unknown as {
+      name: string;
+      city: string;
+      phoneNumber: string;
+    };
+
+    return {
+      name: petDoc.name,
+      species: petDoc.species,
+      breed: petDoc.breed,
+      sex: petDoc.sex,
+      color: petDoc.color,
+      description: petDoc.description,
+      reward: petDoc.reward,
+      photoId: petDoc.photoId,
+      tutor: {
+        name: owner.name,
+        city: owner.city,
+        phoneNumber: owner.phoneNumber,
+      },
+    };
+  }
+
+  async revokeQr(petId: string, ownerId: string) {
+    const petDoc = await this.petModel.findOne({
+      _id: petId,
+      owner: ownerId,
+    });
+
+    if (!petDoc) {
+      throw new NotFoundException('Pet not found');
+    }
+
+    petDoc.publicToken = randomBytes(16).toString('base64url');
+    await petDoc.save();
+
+    return { publicToken: petDoc.publicToken };
   }
 }
