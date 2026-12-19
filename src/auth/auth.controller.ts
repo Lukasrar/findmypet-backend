@@ -10,7 +10,6 @@ import { JwtAuthGuard } from './auth.guard.js';
 import { CurrentUser } from '../decorators/current-user.decorator.js';
 import type { AuthenticatedUser } from './jwt.strategy.js';
 import { RegisterDto } from './dtos/register.dto.js';
-import { UsersService } from '../users/users.service.js';
 import { AuthService } from './auth.service.js';
 import { ForgotPasswordDto } from './dtos/forgot-password.dto.js';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';

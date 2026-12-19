@@ -68,7 +68,10 @@ export class PetsService {
       throw new NotFoundException('Pet not found');
     }
 
-    Object.assign(petDoc, body);
+    const updates = Object.fromEntries(
+      Object.entries(body).filter(([, value]) => value !== undefined),
+    );
+    Object.assign(petDoc, updates);
 
     return petDoc.save();
   }
