@@ -10,6 +10,8 @@ import { compare } from 'bcrypt';
 import { ForgotPasswordDto } from './dtos/forgot-password.dto.js';
 
 const DUPLICATE_KEY_ERROR_CODE = 11000;
+const ACCESS_TOKEN_TTL = '15m';
+const REFRESH_TOKEN_TTL = '30d';
 
 @Injectable()
 export class AuthService {
@@ -18,8 +20,18 @@ export class AuthService {
     private readonly jwtService: JwtService,
   ) {}
 
-  private async signToken(userId: string, username: string) {
-    return this.jwtService.signAsync({ sub: userId, username });
+  private async signAccessToken(userId: string, username: string) {
+    return this.jwtService.signAsync(
+      { sub: userId, username, type: 'access' },
+      { expiresIn: ACCESS_TOKEN_TTL },
+    );
+  }
+
+  private async signRefreshToken(userId: string, username: string) {
+    return this.jwtService.signAsync(
+      { sub: userId, username, type: 'refresh' },
+      { expiresIn: REFRESH_TOKEN_TTL },
+    );
   }
 
   async signup(user: RegisterDto) {
@@ -58,13 +70,36 @@ export class AuthService {
       const validPass = await compare(password, user.password);
 
       if (validPass) {
-        const token = await this.signToken(user._id.toString(), user.username);
-        return { accessToken: token, data: userWithoutPass };
+        const userId = user._id.toString();
+        const [accessToken, refreshToken] = await Promise.all([
+          this.signAccessToken(userId, user.username),
+          this.signRefreshToken(userId, user.username),
+        ]);
+        return { accessToken, refreshToken, data: userWithoutPass };
       }
 
       throw new UnauthorizedException('Incorrect email or password');
     } catch (error) {
       throw error instanceof Error ? error : new Error(String(error));
+    }
+  }
+
+  async refresh(refreshToken: string) {
+    try {
+      const payload = await this.jwtService.verifyAsync<{
+        sub: string;
+        username: string;
+        type: 'access' | 'refresh';
+      }>(refreshToken);
+
+      if (payload.type !== 'refresh') {
+        throw new UnauthorizedException('Invalid refresh token');
+      }
+
+      const accessToken = await this.signAccessToken(payload.sub, payload.username);
+      return { accessToken };
+    } catch {
+      throw new UnauthorizedException('Invalid or expired refresh token');
     }
   }
 
