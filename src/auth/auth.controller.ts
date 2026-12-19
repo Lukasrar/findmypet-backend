@@ -38,6 +38,11 @@ export class AuthController {
     return response;
   }
 
+  @Post('/refresh')
+  async refresh(@Body() body: { refreshToken: string }) {
+    return this.authService.refresh(body.refreshToken);
+  }
+
   @Post('/forgot-password')
   @HttpCode(204)
   @UseGuards(ThrottlerGuard)
