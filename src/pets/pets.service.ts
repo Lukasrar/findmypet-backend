@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Pet, PetDocument } from './schemas/pet.schema.js';
@@ -29,6 +30,17 @@ export class PetsService {
   ) {}
 
   async create(petBody: CreatePetDto, userId: string) {
+    const amount = await this.petModel.countDocuments({
+      owner: userId,
+      archivedAt: null,
+    });
+
+    if (amount >= 10) {
+      throw new UnprocessableEntityException(
+        'Pet limit reached: maximum of 10 active pets',
+      );
+    }
+
     return await this.petModel.create({ ...petBody, owner: userId });
   }
 
