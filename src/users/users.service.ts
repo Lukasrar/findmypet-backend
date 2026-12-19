@@ -2,12 +2,16 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { User, UserDocument } from './schemas/user.schema.js';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { RegisterDto } from '../auth/dtos/register.dto.js';
-import { hash } from 'bcrypt';
+import { compare, hash } from 'bcrypt';
+import { PatchUsersDto } from './dtos/patch-users.dto.js';
+import { PatchUserPasswordDto } from './dtos/patch-user-password.dto.js';
+const DUPLICATE_KEY_ERROR_CODE = 11000;
 
 @Injectable()
 export class UsersService {
@@ -52,5 +56,64 @@ export class UsersService {
       { _id: userId },
       { $set: { password: hashedPassword } },
     );
+  }
+
+  async findUserByIdAndUserName(userId: string, username: string) {
+    if (!Types.ObjectId.isValid(userId)) {
+      throw new NotFoundException();
+    }
+    return this.userModel
+      .findOne({ _id: userId, username: username })
+      .select('-password');
+  }
+
+  async patchUser(userId: string, body: PatchUsersDto) {
+    try {
+      if (!Types.ObjectId.isValid(userId)) {
+        throw new NotFoundException();
+      }
+
+      const user = await this.userModel.findOne({ _id: userId });
+
+      if (!user) {
+        throw new NotFoundException();
+      }
+
+      const updates = Object.fromEntries(
+        Object.entries(body).filter(([, value]) => value !== undefined),
+      );
+      Object.assign(user, updates);
+
+      return user.save();
+    } catch (error) {
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        error.code === DUPLICATE_KEY_ERROR_CODE
+      ) {
+        throw new ConflictException('Email or Username already in use.');
+      }
+      throw error instanceof Error ? error : new Error(String(error));
+    }
+  }
+
+  async checkAndUpdateUserPassword(userId: string, body: PatchUserPasswordDto) {
+    if (!Types.ObjectId.isValid(userId)) {
+      throw new NotFoundException();
+    }
+    const user = await this.userModel.findOne({ _id: userId });
+
+    if (!user) {
+      throw new NotFoundException();
+    }
+
+    const validPass = await compare(body.currentPassword, user.password);
+
+    if (!validPass) {
+      throw new UnauthorizedException('Incorrect password');
+    }
+
+    await this.updateUserPassword(userId, body.newPassword);
   }
 }

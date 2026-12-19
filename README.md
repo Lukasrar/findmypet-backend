@@ -641,9 +641,109 @@ The response body contains the binary image data. The `Content-Type` header is `
 
 ---
 
-## Users
+### Users
 
-A `UsersController` with the `/users` prefix exists, but it currently has no implemented HTTP routes.
+Base path: `/users`
+
+All routes in this section require JWT authentication.
+
+#### `GET /users/my-data`
+
+Returns the authenticated user's profile without the `password` field.
+
+**Authentication**
+
+```http
+Authorization: Bearer <accessToken>
+```
+
+**Response `200 OK`**
+
+```json
+{
+  "_id": "64f1234567890abcdef12345",
+  "name": "Maria Silva",
+  "username": "maria.silva",
+  "email": "maria@example.com",
+  "phoneNumber": "+5511999999999",
+  "city": "Sao Paulo",
+  "zipCode": "01234-567",
+  "language": "pt",
+  "createdAt": "2026-12-15T21:56:31.000Z",
+  "updatedAt": "2026-12-15T21:56:31.000Z"
+}
+```
+
+**Errors**
+
+- `401 Unauthorized`: missing, invalid, or expired token.
+- `404 Not Found`: invalid user ID or the authenticated user was not found.
+
+#### `PATCH /users/my-data`
+
+Partially updates the authenticated user's profile.
+
+All fields are optional. The `username` field cannot be changed through this route.
+
+**Request body**
+
+| Field | Type | Required | Validation |
+|---|---|---:|---|
+| `name` | string | No | 2 to 100 characters |
+| `email` | string | No | Valid email, maximum 50 characters |
+| `phoneNumber` | string | No | International format, for example `+5511999999999` |
+| `city` | string | No | Maximum 50 characters |
+| `zipCode` | string | No | Format `12345-678` or `12345678` |
+| `language` | string | No | `pt` or `en` |
+
+```json
+{
+  "name": "Maria Santos",
+  "city": "Rio de Janeiro",
+  "phoneNumber": "+5521999999999"
+}
+```
+
+**Response `200 OK`**
+
+Returns the updated user document.
+
+**Errors**
+
+- `400 Bad Request`: invalid data.
+- `401 Unauthorized`: missing, invalid, or expired token.
+- `404 Not Found`: invalid user ID or the authenticated user was not found.
+- `409 Conflict`: email is already in use.
+
+#### `PATCH /users/my-data/password`
+
+Changes the authenticated user's password after validating the current password.
+
+**Request body**
+
+| Field | Type | Required | Validation |
+|---|---|---:|---|
+| `currentPassword` | string | Yes | 8 to 72 characters |
+| `newPassword` | string | Yes | 8 to 72 characters |
+
+```json
+{
+  "currentPassword": "secure-password",
+  "newPassword": "new-secure-password"
+}
+```
+
+**Response `204 No Content`**
+
+No response body.
+
+**Errors**
+
+- `400 Bad Request`: invalid data.
+- `401 Unauthorized`: missing, invalid, or expired token, or the current password is incorrect.
+- `404 Not Found`: invalid user ID or the authenticated user was not found.
+
+---
 
 ## Running Tests
 
