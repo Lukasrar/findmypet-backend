@@ -55,7 +55,8 @@ The API will be available at `http://localhost:3000`.
 Authorization: Bearer <accessToken>
 ```
 
-- JWT tokens expire after 7 days.
+- Access tokens expire after 15 minutes.
+- Refresh tokens expire after 30 days.
 - Resources owned by another user cannot be queried, updated, or archived.
 - Pagination is not implemented.
 
@@ -156,6 +157,7 @@ Authenticates a user and generates a JWT.
 ```json
 {
   "accessToken": "<jwt>",
+  "refreshToken": "<refresh-jwt>",
   "data": {
     "_id": "64f1234567890abcdef12345",
     "name": "Maria Silva",
@@ -175,6 +177,35 @@ Authenticates a user and generates a JWT.
 
 - `400 Bad Request`: invalid body.
 - `401 Unauthorized`: incorrect email or password.
+
+#### `POST /auth/refresh`
+
+Generates a new access token from a valid refresh token.
+
+**Request body**
+
+| Field | Type | Required |
+|---|---|---:|
+| `refreshToken` | string | Yes |
+
+```json
+{
+  "refreshToken": "<refresh-jwt>"
+}
+```
+
+**Response `200 OK`**
+
+```json
+{
+  "accessToken": "<new-jwt>"
+}
+```
+
+**Errors**
+
+- `400 Bad Request`: invalid body.
+- `401 Unauthorized`: missing, invalid, expired, or non-refresh token.
 
 #### `GET /auth/whoami`
 
@@ -471,6 +502,32 @@ Returns the updated pet document.
 - `401 Unauthorized`: missing, invalid, or expired token.
 - `404 Not Found`: pet not found or owned by another user.
 
+#### `GET /pets/:id/scans`
+
+Lists QR scan registrations associated with a pet owned by the authenticated user.
+
+The result contains at most 50 entries, sorted by `createdAt` in descending order.
+
+**Response `200 OK`**
+
+```json
+[
+  {
+    "_id": "64fa1234567890abcdef12345",
+    "pet": "64f9876543210fedcba98765",
+    "latitude": -23.55052,
+    "longitude": -46.633308,
+    "createdAt": "2026-12-15T21:56:31.000Z",
+    "updatedAt": "2026-12-15T21:56:31.000Z"
+  }
+]
+```
+
+**Errors**
+
+- `401 Unauthorized`: missing, invalid, or expired token.
+- `404 Not Found`: invalid pet ID or pet not found or owned by another user.
+
 ---
 
 ### Public Pet Information
@@ -534,6 +591,35 @@ The list is sorted by `lostSince` in descending order.
   }
 ]
 ```
+
+#### `POST /public/pets/:code/qr-scan`
+
+Registers a scan of the public QR code associated with a pet.
+
+This route is public and does not require JWT authentication.
+
+**Request body**
+
+| Field | Type | Required | Validation |
+|---|---|---:|---|
+| `latitude` | number | No | Number |
+| `longitude` | number | No | Number |
+
+```json
+{
+  "latitude": -23.55052,
+  "longitude": -46.633308
+}
+```
+
+**Response `204 No Content`**
+
+No response body.
+
+**Errors**
+
+- `400 Bad Request`: invalid body.
+- `404 Not Found`: invalid public token or archived pet.
 
 ---
 
