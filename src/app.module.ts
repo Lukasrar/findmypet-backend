@@ -8,6 +8,7 @@ import { UsersModule } from './users/users.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { FIFTEEN_MINUTES } from './util/index.js';
+import { QrScanModule } from './qr-scan/qr-scan.module.js';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { FIFTEEN_MINUTES } from './util/index.js';
     PetsModule,
     UsersModule,
     AuthModule,
+    QrScanModule,
   ],
   controllers: [AppController],
   providers: [AppService],
