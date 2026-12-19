@@ -22,11 +22,15 @@ import { UpdatePetDto } from './dtos/update-pet.dto.js';
 import { FileInterceptor } from '@nestjs/platform-express';
 import 'multer';
 import { MarkLostDto } from '../auth/dtos/mark-lost.dto.js';
+import { QrScanService } from '../qr-scan/qr-scan.service.js';
 
 @Controller('pets')
 @UseGuards(JwtAuthGuard)
 export class PetsController {
-  constructor(private readonly petsService: PetsService) {}
+  constructor(
+    private readonly petsService: PetsService,
+    private readonly qrScanService: QrScanService,
+  ) {}
 
   @Post('')
   async createPet(
@@ -125,5 +129,15 @@ export class PetsController {
     @CurrentUser() user: jwtStrategy.AuthenticatedUser,
   ) {
     return this.petsService.unmarkLost(petId, user.userId);
+  }
+
+  @Get('/:id/scans')
+  async getScans(
+    @Param('id') id: string,
+    @CurrentUser() user: jwtStrategy.AuthenticatedUser,
+  ) {
+    await this.petsService.getById(user.userId, id);
+
+    return this.qrScanService.getScans(id);
   }
 }
